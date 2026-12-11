@@ -16,9 +16,9 @@ jobs:
   export:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -29,13 +29,25 @@ jobs:
           GARMIN_PERSONAL_API_KEY: ${{ secrets.GARMIN_PERSONAL_API_KEY }}
           TZ: Asia/Tokyo
           FETCH_DAYS: ${{ inputs.fetch_days }}
-        run: python fetch_activities.py
+        run: |
+          # Garmin側の一時的な504対策：最大3回、60秒間隔でリトライ
+          for i in 1 2 3; do
+            python fetch_activities.py && exit 0
+            [ $i -lt 3 ] && echo "retry $i/3 after 60s..." && sleep 60
+          done
+          exit 1
 
       - name: Fetch 1km splits (long runs & races)
         env:
           GARMIN_PERSONAL_API_KEY: ${{ secrets.GARMIN_PERSONAL_API_KEY }}
           TZ: Asia/Tokyo
-        run: python fetch_splits.py
+        run: |
+          # Garmin側の一時的な504対策：最大3回、60秒間隔でリトライ
+          for i in 1 2 3; do
+            python fetch_splits.py && exit 0
+            [ $i -lt 3 ] && echo "retry $i/3 after 60s..." && sleep 60
+          done
+          exit 1
 
       - name: Commit if changed
         run: |
